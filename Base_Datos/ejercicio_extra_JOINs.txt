@@ -1,0 +1,38 @@
+1. Explicación cruzada entre conjuntos y SQL
+Analice la operación de conjuntos All - Odd.
+Explique cómo una operación similar se puede representar en SQL con JOINs.
+
+Se puede utilizar un left JOIN excluding inner join para evitar los datos que coinciden ya que el All-Odd lo que indica es eliminar o quitar los de odd en All
+
+¿Qué tipo de JOIN usaría?
+
+SELECT books.* FROM books LEFT JOIN rents ON rents.book_id = books.id WHERE rents.book_id IS NULL;
+
+
+2. Agrupamiento y conteo cruzado
+Usando las tablas de Books, Customers y Rents:
+Obtenga el número total de veces que cada cliente ha rentado un libro
+Ordene de mayor a menor y limite el resultado a los 3 clientes más activos
+Debe usar: GROUP BY, COUNT(), ORDER BY, LIMIT
+
+
+SELECT customers.name, COUNT(rents.id) AS total_rents FROM customers
+INNER JOIN rents ON rents.customer_id = customers.id
+GROUP BY customers.id
+ORDER BY total_rents DESC
+LIMIT 3;
+
+
+3. Consulta con múltiples JOINS anidados
+Genere un SELECT que devuelva lo siguiente:
+Nombre del cliente
+Nombre del libro
+Nombre del autor
+Estado del alquiler (Rents.State)
+Debe manejar el caso en que un libro no tenga autor
+
+
+SELECT customers.name AS customer_name, books.book_title, authors.name AS author_name, rents.state FROM rents
+INNER JOIN customers ON customers.id = rents.customer_id
+INNER JOIN books ON books.id = rents.book_id
+LEFT JOIN authors ON authors.id = books.author_id;
