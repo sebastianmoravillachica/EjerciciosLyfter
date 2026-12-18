@@ -1,4 +1,6 @@
+
 SET search_path TO modulo2_pgsql;
+
 /*Tables*/
 
 CREATE TABLE users (
@@ -35,7 +37,9 @@ CREATE TABLE product_per_bill (
     FOREIGN KEY (product_id) REFERENCES products(id)
 );
 
+
 /*INSERTS*/
+
 INSERT INTO users (username, email)
 VALUES
     ('john_doe', 'john@email.com'),
@@ -55,7 +59,9 @@ VALUES
     ('Webcam', 75.00, 12),
     ('Microphone', 110.00, 5);
 
+
 /*UPDATES*/
+
 ALTER TABLE products
 ADD CONSTRAINT check_stock
 CHECK (stock >= 0);
@@ -77,13 +83,13 @@ ADD CONSTRAINT check_status
 CHECK (status IN ('Completed', 'Returned'));
 
 
-/* EJERCICIOS EXTRA*/
+/* EJERCICIOS EXTRA */
 
 
 SET search_path TO modulo2_pgsql;
 
 ALTER TABLE product_per_bill
-ADD entregado BOOLEAN NOT NULL DEFAULT FALSE;
+ADD delivered BOOLEAN NOT NULL DEFAULT FALSE;
 
 ALTER TABLE bills
 DROP CONSTRAINT check_status;
@@ -92,8 +98,8 @@ ALTER TABLE bills
 ADD CONSTRAINT check_status
 CHECK (status IN ('Completed', 'Returned','Pending','Cancelled'));
 
-INSERT INTO bills (user_id,status)
-VALUES (2,'Pending');
+
+/* COMPRA MASIVA CON CONTROL POR USUARIO */
 
 
 DO $$
@@ -118,21 +124,20 @@ BEGIN
 
 	END IF;
 
-	INSERT INTO bills (user_id,status)
-	VALUES (v_user_id,'Pending') 
-	RETURNING id INTO v_bill_id ;
 
 
     FOR v_item IN
+
 		/*Carrito de compras*/
 		/*Genera un conjunto de filas y columnas sin necesidad de crear una tabla física en nuestra base de datos.*/
+
         SELECT *
         FROM (
             VALUES
-                (1, 2,'TRUE'),
-                (3, 4),
-                (8, 3)
-        ) AS purchase(product_id, quantity,delivered )
+                (1, 2,True),
+                (3, 4,False),
+                (8, 3,False)
+        ) AS purchase(product_id, quantity,delivered)
 		ORDER BY product_id
 
     LOOP
@@ -153,6 +158,7 @@ BEGIN
 		FOR UPDATE;
 
 		IF NOT FOUND THEN
+
 			RAISE EXCEPTION 'El producto no existe';
 
 		END IF;
@@ -163,36 +169,69 @@ BEGIN
 		        v_product.product_name,
 		        v_product.stock,
 		        v_item.quantity;
-		 END IF;
+
+		END IF;
+
+    END LOOP;
+
+
+	INSERT INTO bills (user_id,status)
+	VALUES (v_user_id,'Pending') 
+	RETURNING id INTO v_bill_id;
+
+
+
+	FOR v_item IN
+
+		SELECT *
+		FROM (
+			VALUES
+				(1, 2,True),
+				(3, 4,False),
+				(8, 3,False)
+		) AS purchase(product_id, quantity,delivered)
+		ORDER BY product_id
+
+	LOOP
+
+		SELECT * INTO v_product
+		FROM products
+		WHERE id = v_item.product_id;
+
 
 		UPDATE products
 		SET stock= stock-v_item.quantity
 		WHERE id = v_product.id;
 
 
-		INSERT INTO product_per_bill (bill_id,product_id,quantity,unit_price,entregado)
-		VALUES (v_bill_id,v_product.id,v_item.quantity,v_product.price,);
+		INSERT INTO product_per_bill (bill_id,product_id,quantity,unit_price,delivered)
+		VALUES (v_bill_id,v_product.id,v_item.quantity,v_product.price,v_item.delivered);
+
 
 		v_subtotal:= v_product.price*v_item.quantity;
+
 		v_total_amount:=v_total_amount +v_subtotal;
 
 
-    END LOOP;
+	END LOOP;
+
 
 	RAISE NOTICE 'Numero de factura:%, Nombre del comprador: %, Monto total: %',v_bill_id,v_username,v_total_amount;
-	RAISE NOTICE 'Compra procesada correctamente';
 
- 
+	RAISE NOTICE 'Compra procesada correctamente';
 
 END;
 $$;
+
+
+/* CANCELACION DE FACTURA INCOMPLETA */
 
 
 DO $$
 
 DECLARE
 
-	v_bill_id INTEGER:=15;
+	v_bill_id INTEGER:=1;
 	v_bill_info RECORD;
 	v_item RECORD;
    	v_product RECORD;
@@ -209,7 +248,7 @@ BEGIN
 
 	IF v_bill_info.status != 'Pending' THEN
 
-		RAISE EXCEPTION 'No se puede cancelar un factura: %',v_bill_info.status;
+		RAISE EXCEPTION 'No se puede cancelar una factura: %',v_bill_info.status;
 
 	END IF;
 
@@ -263,6 +302,9 @@ BEGIN
 		RAISE NOTICE 'Estado de la factura actualizado';
 
 END; $$;
+
+
+/* TRANSACCION CON BLOQUEO OPTIMISTA */
 
 
 DO $$
@@ -321,5 +363,3 @@ BEGIN
 	
 END;
 $$;
-
-
